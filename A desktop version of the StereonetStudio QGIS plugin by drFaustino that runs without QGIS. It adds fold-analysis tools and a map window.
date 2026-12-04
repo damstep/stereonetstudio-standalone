@@ -1,0 +1,42 @@
+yaml
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build with PyInstaller
+        run: pyinstaller --noconfirm StereonetStudio.spec
+      - name: Add sample data next to the program
+        shell: pwsh
+        run: Copy-Item -Recurse sample_data dist/StereonetStudio/sample_data
+      - name: Zip the program folder
+        shell: pwsh
+        run: Compress-Archive -Path dist/StereonetStudio -DestinationPath StereonetStudio-windows.zip
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: StereonetStudio-windows
+          path: StereonetStudio-windows.zip
+      - name: Attach to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: StereonetStudio-windows.zip
